@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@import "@fontsource-variable/cairo";
+
+@theme {
+  --font-sans: "Cairo Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Royal blue — primary */
+  --color-royal-50: #eef3ff;
+  --color-royal-100: #dce6ff;
+  --color-royal-200: #bccfff;
+  --color-royal-300: #8eaeff;
+  --color-royal-400: #5a83f0;
+  --color-royal-500: #2f5ddb;
+  --color-royal-600: #1f46c2;
+  --color-royal-700: #1a3a9f;
+  --color-royal-800: #172f7e;
+  --color-royal-900: #12255f;
+
+  /* Bright yellow — promotions */
+  --color-sun-100: #fff5cc;
+  --color-sun-300: #ffe066;
+  --color-sun-400: #ffd21f;
+  --color-sun-500: #ffc400;
+  --color-sun-600: #e0a800;
+
+  /* Dark navy — text & contrast */
+  --color-navy-700: #25324f;
+  --color-navy-800: #14203d;
+  --color-navy-900: #0b1530;
+
+  /* Green — WhatsApp & success */
+  --color-wa: #25d366;
+  --color-wa-dark: #128c4a;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+}
+body {
+  font-family: var(--font-sans);
+  background: #fff;
+  color: var(--color-navy-900);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation: none !important; transition: none !important; }
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+@utility btn-primary { @apply btn bg-royal-700 text-white shadow-lg shadow-royal-700/25 hover:bg-royal-800; }
+@utility btn-sun { @apply btn bg-sun-500 text-navy-900 shadow-lg shadow-sun-500/30 hover:bg-sun-400; }
+@utility btn-wa { @apply btn bg-wa text-white shadow-lg shadow-wa/30 hover:bg-wa-dark; }
+@utility btn-ghost { @apply btn border border-slate-300 bg-white text-navy-800 hover:bg-slate-50; }
+@utility field {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-navy-900 outline-none transition placeholder:text-slate-400 focus:border-royal-600 focus:ring-4 focus:ring-royal-600/15;
+  }
+@utility field-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500/15; }
+@utility card { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-up { animation: fade-up 0.5s ease both; }
