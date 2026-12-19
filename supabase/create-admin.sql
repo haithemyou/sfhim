@@ -7,5 +7,5 @@
 -- 3. Authentication → Sign In / Providers → turn OFF "Allow new users to sign up".
 -- =====================================================================
 insert into public.admin_profiles (user_id, role)
-select id, 'owner' from auth.users where email = 'YOUR-EMAIL@example.com'
+select id, 'owner' from auth.users where email = 'mbconstru02@gmail.com'
 on conflict (user_id) do nothing;
