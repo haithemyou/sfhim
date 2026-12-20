@@ -7,6 +7,8 @@ import { useState } from "react";
 const LINKS = [
   { href: "/admin", label: "نظرة عامة", exact: true },
   { href: "/admin/orders", label: "الطلبات" },
+  { href: "/admin/visitors", label: "الزوار" },
+  { href: "/admin/shipping", label: "الشحن (Ecotrack)" },
   { href: "/admin/products", label: "المنتج" },
   { href: "/admin/offers", label: "العروض" },
   { href: "/admin/delivery", label: "أسعار التوصيل" },

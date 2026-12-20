@@ -7,6 +7,9 @@ import { ensureHeader, sheetsCredentialsConfigured } from "@/lib/sheets";
 import { getSheetsConfig } from "@/lib/order-sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
+import { detectChatId, escapeHtml, sendTelegramMessage, telegramTokenConfigured } from "@/lib/telegram";
+import { sendMetaEvent } from "@/lib/meta";
+import { getMetaConfig } from "@/lib/order-sync";
 import type { ActionState } from "@/components/admin/ActionForm";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -29,6 +32,11 @@ export async function saveSettings(_prev: ActionState, fd: FormData): Promise<Ac
   const purchase = text(fd, "meta_purchase_event", 20);
   if (!["confirmed", "delivered"].includes(purchase)) return { error: "حالة حدث Purchase غير صالحة." };
 
+  const chatId = text(fd, "telegram_chat_id", 30);
+  if (chatId && !/^-?\d{5,20}$/.test(chatId)) return { error: "معرّف محادثة Telegram يجب أن يكون أرقاماً (قد يبدأ بـ -)." };
+  const testCode = text(fd, "meta_test_event_code", 30);
+  if (testCode && !/^[A-Za-z0-9_-]{3,30}$/.test(testCode)) return { error: "رمز اختبار Meta غير صالح (مثال: TEST12345)." };
+
   const rows: [string, string, boolean][] = [
     ["store_name", text(fd, "store_name", 80) || "Slim For Him", true],
     ["whatsapp_number", waNorm, true],
@@ -39,6 +47,10 @@ export async function saveSettings(_prev: ActionState, fd: FormData): Promise<Ac
     ["meta_purchase_event", purchase, false],
     ["sheets_enabled", fd.get("sheets_enabled") === "on" ? "true" : "false", false],
     ["sheets_spreadsheet_id", sheetIdClean, false],
+    ["meta_capi_enabled", fd.get("meta_capi_enabled") === "on" ? "true" : "false", false],
+    ["meta_test_event_code", testCode, false],
+    ["telegram_enabled", fd.get("telegram_enabled") === "on" ? "true" : "false", false],
+    ["telegram_chat_id", chatId, false],
   ];
   const { error } = await admin.supabase.from("store_settings")
     .upsert(rows.map(([key, value, is_public]) => ({ key, value, is_public })), { onConflict: "key" });
@@ -60,4 +72,43 @@ export async function testSheets(): Promise<ActionState> {
   } catch (e) {
     return { error: (e as Error).message };
   }
+}
+
+export async function testTelegram(): Promise<ActionState> {
+  const admin = await getAdmin();
+  if (!admin) return { error: "غير مصرّح." };
+  if (!telegramTokenConfigured()) return { error: "أضف TELEGRAM_BOT_TOKEN في متغيرات البيئة ثم أعد النشر." };
+  const { data } = await admin.supabase.from("store_settings").select("value").eq("key", "telegram_chat_id").maybeSingle();
+  const chatId = data?.value || process.env.TELEGRAM_CHAT_ID || "";
+  if (!chatId) return { error: "لا يوجد معرّف محادثة. اضغط «اكتشاف تلقائي» بعد إرسال /start للبوت." };
+  const r = await sendTelegramMessage(chatId, `✅ <b>اختبار الإشعارات</b>\nتم ربط المتجر بنجاح (${escapeHtml(admin.user.email ?? "admin")}).`);
+  return r.ok ? { ok: "أُرسلت رسالة الاختبار — تحقق من Telegram." } : { error: r.error ?? "فشل الإرسال." };
+}
+
+export async function detectTelegramChat(): Promise<ActionState> {
+  const admin = await getAdmin();
+  if (!admin) return { error: "غير مصرّح." };
+  if (!telegramTokenConfigured()) return { error: "أضف TELEGRAM_BOT_TOKEN في متغيرات البيئة ثم أعد النشر." };
+  const r = await detectChatId();
+  if (!r.chatId) return { error: r.error ?? "لم نجد رسائل. افتح البوت في Telegram واضغط Start ثم أعد المحاولة." };
+  const { error } = await admin.supabase.from("store_settings").upsert({ key: "telegram_chat_id", value: r.chatId, is_public: false }, { onConflict: "key" });
+  if (error) return { error: error.message };
+  revalidatePath("/admin/settings");
+  return { ok: `تم اكتشاف المحادثة${r.name ? ` (${r.name})` : ""} وحفظها: ${r.chatId}` };
+}
+
+/** Sends a fake Lead event so it appears in Events Manager → Test events. Requires a test code. */
+export async function testMetaEvent(): Promise<ActionState> {
+  const admin = await getAdmin();
+  if (!admin) return { error: "غير مصرّح." };
+  if (!hasSupabaseServiceEnv()) return { error: "SUPABASE_SECRET_KEY غير مضاف." };
+  const cfg = await getMetaConfig(createAdminClient());
+  if (!cfg.pixelId) return { error: "أدخل Pixel ID واحفظ أولاً." };
+  const code = cfg.testEventCode;
+  if (!code) return { error: "أدخل «رمز اختبار الأحداث» من Events Manager واحفظ أولاً — حتى لا يُحتسب الحدث التجريبي كتحويل حقيقي." };
+  const r = await sendMetaEvent({
+    eventName: "Lead", eventId: `test-${Date.now()}`, pixelId: cfg.pixelId, testEventCode: code,
+    order: { final_total: 1800, quantity: 1, customer_phone: "0550000000", order_number: "TEST" },
+  });
+  return r.ok ? { ok: "أُرسل حدث تجريبي — يظهر في Events Manager ← Test events." } : { error: r.error ?? "فشل الإرسال." };
 }

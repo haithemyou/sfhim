@@ -20,9 +20,10 @@ interface Stats {
 
 export default async function Overview() {
   const { supabase } = await requireAdmin();
-  const [{ data: stats, error }, { data: recent }] = await Promise.all([
+  const [{ data: stats, error }, { data: recent }, { count: readyToShip }] = await Promise.all([
     supabase.rpc("admin_stats"),
     supabase.from("orders").select("*, order_items(item_index,color,size)").order("created_at", { ascending: false }).limit(10),
+    supabase.from("orders").select("id", { count: "exact", head: true }).in("order_status", ["confirmed", "processing"]).is("tracking_number", null),
   ]);
 
   if (error || !stats) {
@@ -44,6 +45,7 @@ export default async function Overview() {
         {STATUS_ORDER.map((st) => (
           <StatCard key={st} label={`طلبات ${STATUS_META[st].label}`} value={s.by_status[st] ?? 0} />
         ))}
+        <StatCard label="جاهزة للإرسال لشركة التوصيل" value={readyToShip ?? 0} />
         <StatCard tone="money" label="إجمالي المبيعات (بدون الملغاة)" value={formatDZD(s.total_sales)} />
         <StatCard tone="money" label="مبيعات تم تسليمها" value={formatDZD(s.delivered_sales)} />
       </div>

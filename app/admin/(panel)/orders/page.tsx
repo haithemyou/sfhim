@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { applyOrderFilters, filtersToParams, ORDER_SELECT, PAGE_SIZE, type OrderFilters } from "@/lib/admin-orders";
 import { COLORS, STATUS_META, STATUS_ORDER } from "@/lib/constants";
 import { formatDateTime, formatDZD } from "@/lib/format";
+import { shippingStatusLabel } from "@/lib/shipping-status";
 import type { OrderRow } from "@/lib/types";
 import wilayas from "@/data/wilayas.json";
 import { ErrorBox, PageTitle, Pagination, StatusBadge, SyncBadge } from "@/components/admin/ui";
@@ -53,10 +54,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: SP })
       {error && <ErrorBox>{error.message}</ErrorBox>}
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[1100px] text-right text-sm">
+        <table className="w-full min-w-[1250px] text-right text-sm">
           <thead className="bg-slate-50 text-slate-500">
             <tr>
-              {["رقم الطلب", "العميل", "الهاتف", "الولاية", "البلدية", "العرض", "الألوان", "المقاسات", "المنتج", "التوصيل", "المجموع", "التاريخ", "الحالة", "Sheets"].map((h) => (
+              {["رقم الطلب", "العميل", "الهاتف", "الولاية", "البلدية", "العرض", "الألوان", "المقاسات", "المنتج", "التوصيل", "المجموع", "التاريخ", "الحالة", "الشحن", "Sheets"].map((h) => (
                 <th key={h} className="whitespace-nowrap px-3 py-3 font-bold">{h}</th>
               ))}
             </tr>
@@ -79,11 +80,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: SP })
                   <td className="whitespace-nowrap px-3 py-3 font-extrabold">{formatDZD(o.final_total)}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-500" dir="ltr">{formatDateTime(o.created_at)}</td>
                   <td className="px-3 py-3"><StatusBadge status={o.order_status} /></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-xs">{o.tracking_number ? <><span dir="ltr" className="font-bold">{o.tracking_number}</span><br />{o.shipping_state === "validated" ? shippingStatusLabel(o.shipping_status) : "بانتظار المصادقة"}</> : "—"}</td>
                   <td className="px-3 py-3"><SyncBadge status={o.sheet_sync_status} /></td>
                 </tr>
               );
             })}
-            {orders.length === 0 && <tr><td colSpan={14} className="px-4 py-10 text-center text-slate-500">لا توجد طلبات مطابقة.</td></tr>}
+            {orders.length === 0 && <tr><td colSpan={15} className="px-4 py-10 text-center text-slate-500">لا توجد طلبات مطابقة.</td></tr>}
           </tbody>
         </table>
       </div>

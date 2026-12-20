@@ -6,6 +6,7 @@ import FAQ from "@/components/FAQ";
 import Footer from "@/components/Footer";
 import StickyOrderBar from "@/components/StickyOrderBar";
 import MetaPixel from "@/components/MetaPixel";
+import VisitTracker from "@/components/VisitTracker";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { CheckIcon, FormIcon, ShirtIcon, TargetIcon, TruckIcon } from "@/components/icons";
 import { getStorefrontData } from "@/lib/data";
@@ -40,6 +41,7 @@ export default async function Home() {
 
   return (
     <>
+      <VisitTracker />
       <MetaPixel pixelId={settings.meta_pixel_id} viewContent={{ id: product.id, name: product.name, value: cheapest }} />
       <Header storeName={settings.store_name} />
 

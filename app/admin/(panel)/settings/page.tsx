@@ -5,7 +5,9 @@ import { metaServerConfigured } from "@/lib/meta";
 import ActionForm from "@/components/admin/ActionForm";
 import { PageTitle } from "@/components/admin/ui";
 import { retryAllSync } from "../orders/actions";
-import { saveSettings, testSheets } from "./actions";
+import { telegramTokenConfigured } from "@/lib/telegram";
+import { ecotrackTokenConfigured } from "@/lib/ecotrack";
+import { detectTelegramChat, saveSettings, testMetaEvent, testSheets, testTelegram } from "./actions";
 
 export default async function SettingsPage() {
   const { supabase } = await requireAdmin();
@@ -18,6 +20,8 @@ export default async function SettingsPage() {
     { ok: !!(s.sheets_spreadsheet_id || process.env.GOOGLE_SHEETS_SPREADSHEET_ID), label: "معرّف جدول Google" },
     { ok: !!(s.meta_pixel_id || process.env.NEXT_PUBLIC_META_PIXEL_ID), label: "معرّف Meta Pixel" },
     { ok: metaServerConfigured(), label: "META_ACCESS_TOKEN (اختياري — Conversions API)" },
+    { ok: telegramTokenConfigured(), label: "TELEGRAM_BOT_TOKEN (إشعارات الطلبات)" },
+    { ok: ecotrackTokenConfigured(), label: "ECOTRACK_API_TOKEN (شركة التوصيل)" },
     { ok: !!process.env.CRON_SECRET, label: "CRON_SECRET (إعادة مزامنة تلقائية يومية)" },
   ];
 
@@ -45,6 +49,14 @@ export default async function SettingsPage() {
                   <option value="confirmed">مؤكد</option>
                 </select>
               </label>
+              <label className="flex items-center gap-2 font-bold"><input type="checkbox" name="meta_capi_enabled" defaultChecked={s.meta_capi_enabled !== "false"} className="h-5 w-5" /> تفعيل Conversions API (من الخادم)</label>
+              <Input label="رمز اختبار الأحداث (Test Event Code)" name="meta_test_event_code" def={s.meta_test_event_code} ltr ph="TEST12345" hint="من Events Manager ← Test events. أثناء وجوده تُرسَل أحداث الخادم كأحداث اختبار — احذفه عند الإطلاق الفعلي." />
+            </div>
+
+            <h2 className="mb-3 mt-8 text-lg font-extrabold">إشعارات Telegram</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-center gap-2 font-bold sm:col-span-2"><input type="checkbox" name="telegram_enabled" defaultChecked={s.telegram_enabled === "true"} className="h-5 w-5" /> إشعار عند كل طلبية جديدة</label>
+              <Input label="معرّف المحادثة (Chat ID)" name="telegram_chat_id" def={s.telegram_chat_id} ltr ph="123456789" hint="اتركه فارغاً واستعمل «اكتشاف تلقائي» أدناه." />
             </div>
 
             <h2 className="mb-3 mt-8 text-lg font-extrabold">Google Sheets</h2>
@@ -67,6 +79,16 @@ export default async function SettingsPage() {
                 </li>
               ))}
             </ul>
+          </section>
+          <section className="card space-y-4 p-5">
+            <h2 className="text-lg font-extrabold">أدوات Telegram</h2>
+            <p className="text-xs text-slate-500">أنشئ بوتاً عبر @BotFather، أضف التوكن في Vercel، افتح البوت واضغط Start، ثم اضغط «اكتشاف تلقائي».</p>
+            <ActionForm action={detectTelegramChat} submitLabel="اكتشاف تلقائي للمحادثة" submitClassName="btn-ghost !py-2 text-sm" />
+            <ActionForm action={testTelegram} submitLabel="إرسال رسالة اختبار" submitClassName="btn-ghost !py-2 text-sm" />
+          </section>
+          <section className="card space-y-4 p-5">
+            <h2 className="text-lg font-extrabold">اختبار Meta</h2>
+            <ActionForm action={testMetaEvent} submitLabel="إرسال حدث تجريبي" submitClassName="btn-ghost !py-2 text-sm" />
           </section>
           <section className="card space-y-4 p-5">
             <h2 className="text-lg font-extrabold">أدوات Google Sheets</h2>

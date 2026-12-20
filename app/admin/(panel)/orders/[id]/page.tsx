@@ -7,6 +7,7 @@ import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 import type { OrderRow } from "@/lib/types";
 import ActionForm from "@/components/admin/ActionForm";
 import { PageTitle, StatusBadge, SyncBadge } from "@/components/admin/ui";
+import ShipmentSection from "./ShipmentSection";
 import { retryOrderSync, saveNotes, setOrderStatus } from "../actions";
 
 const STATUS_BUTTONS: Record<string, string> = {
@@ -83,6 +84,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               {o.meta_purchase_sent_at && <b className="text-green-700"> (تم إرساله)</b>}
             </p>
           </section>
+
+          <ShipmentSection order={o} supabase={supabase} />
 
           <section className="card p-5">
             <h2 className="mb-3 text-lg font-extrabold">ملاحظات داخلية</h2>

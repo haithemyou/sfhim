@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getAdmin } from "@/lib/auth";
 import { STATUS_ORDER } from "@/lib/constants";
 import { hasSupabaseServiceEnv } from "@/lib/supabase/env";
-import { maybeSendPurchase, pushStatusToSheet, syncOrderToSheets, syncPendingOrders } from "@/lib/order-sync";
+import { syncOrderToSheets, syncPendingOrders } from "@/lib/order-sync";
+import { applyOrderStatus } from "@/lib/order-status";
 import type { ActionState } from "@/components/admin/ActionForm";
-import type { OrderRow, OrderStatus } from "@/lib/types";
+import type { OrderStatus } from "@/lib/types";
 
 const FORBIDDEN: ActionState = { error: "غير مصرّح." };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -18,15 +19,8 @@ export async function setOrderStatus(_prev: ActionState, formData: FormData): Pr
   const status = String(formData.get("status") ?? "") as OrderStatus;
   if (!UUID.test(id) || !STATUS_ORDER.includes(status)) return { error: "بيانات غير صالحة." };
 
-  // Runs as the signed-in admin, so Row Level Security enforces the permission.
-  const { data, error } = await admin.supabase.from("orders").update({ order_status: status }).eq("id", id)
-    .select("*, order_items(item_index,color,size)").single();
-  if (error || !data) return { error: "تعذّر تحديث الحالة: " + (error?.message ?? "") };
-
-  if (hasSupabaseServiceEnv()) {
-    await pushStatusToSheet(data as OrderRow, status); // keep the spreadsheet in step (best effort)
-    await maybeSendPurchase(data as OrderRow, status); // Purchase only on the business-confirmed status, once
-  }
+  const r = await applyOrderStatus(admin.supabase, id, status);
+  if (!r.ok) return { error: "تعذّر تحديث الحالة: " + r.error };
   revalidatePath("/admin", "layout");
   return { ok: "تم تحديث الحالة." };
 }

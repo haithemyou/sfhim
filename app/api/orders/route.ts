@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { hasSupabaseServiceEnv, supabaseSecretKey } from "@/lib/supabase/env";
 import { orderSchema } from "@/lib/validation";
 import { rateLimit } from "@/lib/rate-limit";
-import { getPixelId, syncOrderToSheets } from "@/lib/order-sync";
+import { getMetaConfig, notifyNewOrder, syncOrderToSheets } from "@/lib/order-sync";
 import { sendMetaEvent } from "@/lib/meta";
 import type { OrderSummaryDTO } from "@/lib/types";
 
@@ -83,16 +83,17 @@ export async function POST(req: NextRequest) {
     const ua = req.headers.get("user-agent") ?? undefined;
     const sourceUrl = req.headers.get("referer") ?? undefined;
     after(async () => {
-      await syncOrderToSheets(order.id);
+      await Promise.allSettled([syncOrderToSheets(order.id), notifyNewOrder(order, req.nextUrl.origin)]);
       try {
-        const pixelId = await getPixelId(admin);
+        const meta = await getMetaConfig(admin);
+        if (!meta.capiEnabled) return;
         const sent = await sendMetaEvent({
-          eventName: "Lead", eventId: order.id, pixelId,
+          eventName: "Lead", eventId: order.id, pixelId: meta.pixelId, testEventCode: meta.testEventCode,
           order: { final_total: order.final_total, quantity: order.quantity, customer_phone: order.customer_phone, order_number: order.order_number },
           clientIp: ip === "unknown" ? undefined : ip, userAgent: ua, sourceUrl,
           fbp: cookies.get("_fbp")?.value, fbc: cookies.get("_fbc")?.value,
         });
-        if (sent) await admin.from("orders").update({ meta_lead_sent_at: new Date().toISOString() }).eq("id", order.id);
+        if (sent.ok) await admin.from("orders").update({ meta_lead_sent_at: new Date().toISOString() }).eq("id", order.id);
       } catch (e) {
         console.error("[orders] lead event failed", (e as Error).message);
       }
