@@ -125,6 +125,37 @@ async function main() {
   const st = (await q("select public.admin_stats() as s"))[0].s;
   assert.equal(st.total_orders, 13); assert.equal(st.daily.length, 14); assert.equal(st.by_status.confirmed, 1); assert.ok(st.total_sales > 0); ok("admin_stats works for admins");
 
+  // --- shipping / telegram upgrade (migration 700)
+  const trk = "ECTEST0001";
+  const sh = await q("update orders set tracking_number=$2, shipping_provider='ecotrack', shipping_state='created' where order_number=$1 returning shipping_state", [a.order_number, trk]);
+  assert.equal(sh[0].shipping_state, "created"); ok("admin can store tracking number");
+  await rejects(() => q("update orders set shipping_state='bogus' where order_number=$1", [a.order_number]), /shipping_state/, "shipping_state is constrained");
+  await rejects(() => q("update orders set tracking_number=$2 where order_number<>$1 and id in (select id from orders where order_number<>$1 limit 1)", [a.order_number, trk]), /unique|duplicate/, "tracking number is unique");
+  await as("authenticated", strangerId);
+  assert.equal((await q("select count(*)::int c from store_settings where key like 'ecotrack%' or key like 'telegram%'"))[0].c, 0); ok("shipping/telegram settings are not public");
+  await as("anon");
+  assert.equal((await q("select count(*)::int c from store_settings where key like 'ecotrack%' or key like 'telegram%' or key='meta_test_event_code'"))[0].c, 0); ok("anon cannot read shipping/telegram settings");
+  await as("authenticated", adminId);
+  assert.equal((await q("select count(*)::int c from store_settings where key in ('ecotrack_enabled','ecotrack_base_url','telegram_enabled','meta_capi_enabled')"))[0].c, 4); ok("admin sees the new settings");
+
+  // --- visits (migration 800)
+  await as("service_role");
+  await q("insert into visits (visitor_id, country, region_code, wilaya_code, device, source) values ('aaaaaaaa-1','DZ','16',16,'mobile','facebook.com'),('aaaaaaaa-1','DZ','16',16,'mobile','facebook.com'),('bbbbbbbb-2','DZ','31',31,'desktop',null),('cccccccc-3','FR','75',null,'mobile',null)");
+  ok("server can record visits");
+  await as("anon");
+  await rejects(() => q("insert into visits (visitor_id) values ('zzzzzzzz-9')"), /permission denied/, "anon cannot write visits");
+  await rejects(() => q("select * from visits"), /permission denied/, "anon cannot read visits");
+  await rejects(() => q("select public.visit_stats(7)"), /permission denied/, "anon cannot call visit_stats");
+  await as("authenticated", strangerId);
+  assert.equal((await q("select count(*)::int c from visits"))[0].c, 0); ok("non-admin sees no visits");
+  await rejects(() => q("select public.visit_stats(7)"), /forbidden/, "visit_stats refuses non-admins");
+  await as("authenticated", adminId);
+  const vs = (await q("select public.visit_stats(7) as s"))[0].s;
+  assert.equal(vs.views, 4); assert.equal(vs.visitors, 3); assert.equal(vs.daily.length, 7);
+  assert.equal(vs.by_wilaya[0].code, 16); assert.equal(vs.by_wilaya[0].visitors, 1);
+  assert.ok(!vs.by_wilaya.some((w: { visitors: number; code: number }) => w.code === 0 && w.visitors > 1));
+  ok("visit_stats counts unique visitors per wilaya");
+
   await as("service_role");
   await rejects(() => q("update orders set final_total = 1 where order_number=$1", [a.order_number]), /orders_total_matches/, "DB constraint keeps final = product + delivery");
 
