@@ -30,3 +30,14 @@ Real Supabase project + migrations · admin login · image upload to Storage · 
 4. **Benefit wording** is conservative and based only on your product images — review `app/page.tsx`.
 5. **Delivery type:** the price list has home *and* office prices, so the form asks which one (extra to your brief).
 6. The original product page could not be opened from the build environment; nothing was copied from it.
+
+## الشحن والإشعارات (ملحق)
+- [ ] تطبيق `20250101000700_shipping_notifications.sql` (ملف الترقية)
+- [ ] `ECOTRACK_API_TOKEN` + رابط الشركة + «اختبار الاتصال» ناجح
+- [ ] طلبية تجريبية: إرسال ← مصادقة ← ملصق ← تحديث الحالة
+- [ ] `TELEGRAM_BOT_TOKEN` + اكتشاف المحادثة + رسالة اختبار
+- [ ] رمز اختبار Meta ← «حدث تجريبي» يظهر في Test events ← ثم احذف الرمز عند الإطلاق
+
+## الزوار (إحصائيات)
+- [ ] تطبيق `UPGRADE_visits.sql` في Supabase
+- [ ] بعد النشر: افتح الموقع من هاتفك ثم تحقق من صفحة «الزوار» (الولاية تأتي من ترويسات Vercel، لا تعمل محلياً)

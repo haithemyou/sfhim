@@ -3,6 +3,8 @@ import { createAdminClient } from "./supabase/admin";
 import { appendOrder, ensureHeader, sheetsCredentialsConfigured, updateStatusCell } from "./sheets";
 import { STATUS_META } from "./constants";
 import { sendMetaEvent } from "./meta";
+import { formatNewOrderMessage, sendTelegramMessage, telegramTokenConfigured } from "./telegram";
+import type { OrderSummaryDTO } from "./types";
 import type { OrderRow, OrderStatus } from "./types";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -20,6 +22,31 @@ export async function getSheetsConfig(admin: Admin) {
 
 export async function getPixelId(admin: Admin): Promise<string> {
   return (await getSetting(admin, "meta_pixel_id")) || process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+}
+
+/** Pixel + Conversions API settings (all editable in /admin/settings). */
+export async function getMetaConfig(admin: Admin) {
+  return {
+    pixelId: await getPixelId(admin),
+    capiEnabled: (await getSetting(admin, "meta_capi_enabled")) !== "false",
+    testEventCode: await getSetting(admin, "meta_test_event_code"),
+  };
+}
+
+/** Telegram alert for a freshly saved order. Never throws; the order is already safe. */
+export async function notifyNewOrder(order: OrderSummaryDTO, origin: string) {
+  try {
+    const admin = createAdminClient();
+    if ((await getSetting(admin, "telegram_enabled")) !== "true" || !telegramTokenConfigured()) return;
+    const chatId = (await getSetting(admin, "telegram_chat_id")) || process.env.TELEGRAM_CHAT_ID || "";
+    if (!chatId) return;
+    const base = process.env.NEXT_PUBLIC_SITE_URL || origin;
+    const r = await sendTelegramMessage(chatId, formatNewOrderMessage(order, `${base}/admin/orders/${order.id}`));
+    if (r.ok) await admin.from("orders").update({ telegram_notified_at: new Date().toISOString() }).eq("id", order.id);
+    else console.error("[telegram] send failed:", r.error);
+  } catch (e) {
+    console.error("[telegram] notify failed", (e as Error).message);
+  }
 }
 
 /**
@@ -99,9 +126,10 @@ export async function maybeSendPurchase(order: OrderRow, newStatus: OrderStatus)
     const admin = createAdminClient();
     const trigger = (await getSetting(admin, "meta_purchase_event")) || "delivered";
     if (newStatus !== trigger || order.meta_purchase_sent_at) return;
-    const pixelId = await getPixelId(admin);
-    const ok = await sendMetaEvent({ eventName: "Purchase", eventId: `purchase-${order.id}`, pixelId, order });
-    if (ok) await admin.from("orders").update({ meta_purchase_sent_at: new Date().toISOString() }).eq("id", order.id);
+    const meta = await getMetaConfig(admin);
+    if (!meta.capiEnabled) return;
+    const r = await sendMetaEvent({ eventName: "Purchase", eventId: `purchase-${order.id}`, pixelId: meta.pixelId, order, testEventCode: meta.testEventCode });
+    if (r.ok) await admin.from("orders").update({ meta_purchase_sent_at: new Date().toISOString() }).eq("id", order.id);
   } catch (e) {
     console.error("[meta] purchase failed", (e as Error).message);
   }

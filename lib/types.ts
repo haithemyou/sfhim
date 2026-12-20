@@ -75,6 +75,15 @@ export interface OrderRow {
   sheet_synced_at: string | null;
   meta_lead_sent_at: string | null;
   meta_purchase_sent_at: string | null;
+  shipping_provider: string | null;
+  tracking_number: string | null;
+  shipping_state: "created" | "validated" | null;
+  shipping_status: string | null;
+  shipping_pushed_at: string | null;
+  shipping_validated_at: string | null;
+  shipping_checked_at: string | null;
+  shipping_error: string | null;
+  telegram_notified_at: string | null;
   created_at: string;
   updated_at: string;
   order_items?: OrderItem[];
