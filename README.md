@@ -66,3 +66,6 @@ Each wilaya has a **home** price and an **office** price (`delivery_prices.home_
 - FAQ: `data/faq.ts`
 - Benefits / hero copy: `app/page.tsx`
 - Size guide weights: `lib/constants.ts` (`SIZE_GUIDE`)
+
+## الشحن (Ecotrack) والإشعارات (Telegram)
+راجع `docs/ECOTRACK.md` و `docs/TELEGRAM.md`. متغيرات البيئة الجديدة: `ECOTRACK_API_TOKEN`, `TELEGRAM_BOT_TOKEN`, (اختياري) `TELEGRAM_CHAT_ID`.
